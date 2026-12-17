@@ -5,19 +5,27 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -43,6 +51,9 @@ import com.junedmokhashi.kharcha.domain.model.formatRupees
 import com.junedmokhashi.kharcha.domain.model.parseRupeesToPaise
 import java.math.BigInteger
 import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeParseException
 import java.util.Date
 import java.util.Locale
 
@@ -69,15 +80,61 @@ class MainActivity : ComponentActivity() {
 private fun KharchaHome(viewModel: KharchaViewModel) {
     val transactions by viewModel.transactions.collectAsState()
     val loadError by viewModel.loadError.collectAsState()
-    val expenses = transactions.asSequence().filter { it.direction == "EXPENSE" }.fold(BigInteger.ZERO) { total, item -> total + BigInteger.valueOf(item.amountPaise) }
-    val income = transactions.asSequence().filter { it.direction == "INCOME" }.fold(BigInteger.ZERO) { total, item -> total + BigInteger.valueOf(item.amountPaise) }
+    val expenses = transactions.asSequence().filter { it.direction == "EXPENSE" }
+        .fold(BigInteger.ZERO) { total, item -> total + BigInteger.valueOf(item.amountPaise) }
+    val income = transactions.asSequence().filter { it.direction == "INCOME" }
+        .fold(BigInteger.ZERO) { total, item -> total + BigInteger.valueOf(item.amountPaise) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var showAllTransactions by remember { mutableStateOf(false) }
+
+    if (showAllTransactions) {
+        AllTransactionsScreen(
+            transactions = transactions,
+            onBack = { showAllTransactions = false }
+        )
+    } else {
+        DashboardScreen(
+            transactions = transactions,
+            expenses = expenses,
+            income = income,
+            loadError = loadError,
+            onShowAll = { showAllTransactions = true },
+            onAdd = { showAddDialog = true }
+        )
+    }
+
+    if (showAddDialog) {
+        AddTransactionDialog(
+            onDismiss = { showAddDialog = false },
+            saveError = viewModel.saveError.collectAsState().value,
+            onClearError = viewModel::clearSaveError,
+            onSave = { amount, direction, title, category ->
+                viewModel.addTransaction(amount, direction, title, category) { saved ->
+                    if (saved) showAddDialog = false
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun DashboardScreen(
+    transactions: List<TransactionEntity>,
+    expenses: BigInteger,
+    income: BigInteger,
+    loadError: String?,
+    onShowAll: () -> Unit,
+    onAdd: () -> Unit
+) {
+    var searchExpanded by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    val visibleTransactions = remember(transactions, searchQuery) {
+        if (searchQuery.isBlank()) transactions else transactions.filter { it.matchesSearch(searchQuery) }
+    }
 
     Scaffold(
         floatingActionButton = {
-            Button(onClick = { showAddDialog = true }) {
-                Text("＋ Add transaction")
-            }
+            Button(onClick = onAdd) { Text("＋ Add transaction") }
         }
     ) { padding ->
         Column(
@@ -98,20 +155,13 @@ private fun KharchaHome(viewModel: KharchaViewModel) {
             )
 
             Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 24.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                )
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
-                    Text(
-                        text = "Total expenses",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
+                    Text("Total expenses", style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer)
                     Text(
                         text = formatRupees(expenses),
                         style = MaterialTheme.typography.headlineLarge,
@@ -120,9 +170,7 @@ private fun KharchaHome(viewModel: KharchaViewModel) {
                         modifier = Modifier.padding(top = 8.dp)
                     )
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 18.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         SummaryValue("Income", income)
@@ -132,27 +180,64 @@ private fun KharchaHome(viewModel: KharchaViewModel) {
             }
 
             if (loadError != null) {
-                Text(loadError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Text(loadError, color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall)
             }
 
-            Text(
-                text = "Recent transactions",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 28.dp, bottom = 12.dp)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Recent transactions",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = {
+                        searchExpanded = !searchExpanded
+                        if (!searchExpanded) searchQuery = ""
+                    }) {
+                        Icon(
+                            imageVector = if (searchExpanded) Icons.Default.Clear else Icons.Default.Search,
+                            contentDescription = if (searchExpanded) "Close search" else "Search transactions"
+                        )
+                    }
+                    TextButton(onClick = onShowAll) { Text("All") }
+                }
+            }
 
-            if (transactions.isEmpty()) {
+            if (searchExpanded) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    singleLine = true,
+                    placeholder = { Text("Search transactions") },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Default.Clear, contentDescription = "Clear search")
+                            }
+                        }
+                    }
+                )
+            }
+
+            if (visibleTransactions.isEmpty()) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text("No transactions yet", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Add your first expense or income to get started.",
+                        if (searchQuery.isBlank()) "No transactions yet" else "No matching transactions",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        if (searchQuery.isBlank()) "Add your first expense or income to get started."
+                        else "Try another name, category, note, or amount.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 6.dp)
@@ -161,28 +246,190 @@ private fun KharchaHome(viewModel: KharchaViewModel) {
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 112.dp)
                 ) {
-                    items(transactions, key = { it.id }) { transaction ->
+                    items(visibleTransactions, key = { it.id }) { transaction ->
                         TransactionRow(transaction)
                     }
                 }
             }
         }
     }
+}
 
-    if (showAddDialog) {
-        AddTransactionDialog(
-            onDismiss = { showAddDialog = false },
-            saveError = viewModel.saveError.collectAsState().value,
-            onClearError = viewModel::clearSaveError,
-            onSave = { amount, direction, title, category ->
-                viewModel.addTransaction(amount, direction, title, category) { saved ->
-                    if (saved) showAddDialog = false
+@Composable
+private fun AllTransactionsScreen(
+    transactions: List<TransactionEntity>,
+    onBack: () -> Unit
+) {
+    var startDateText by remember { mutableStateOf("") }
+    var endDateText by remember { mutableStateOf("") }
+    var searchText by remember { mutableStateOf("") }
+
+    val filterResult = remember(transactions, startDateText, endDateText, searchText) {
+        filterTransactions(transactions, startDateText, endDateText, searchText)
+    }
+
+    Scaffold { padding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding)
+                .padding(horizontal = 20.dp, vertical = 12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Back to dashboard")
+                }
+                Text(
+                    "All transactions",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            OutlinedTextField(
+                value = searchText,
+                onValueChange = { searchText = it },
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                singleLine = true,
+                placeholder = { Text("Search transactions") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (searchText.isNotEmpty()) {
+                        IconButton(onClick = { searchText = "" }) {
+                            Icon(Icons.Default.Clear, contentDescription = "Clear search")
+                        }
+                    }
+                }
+            )
+            Text(
+                "Date range (YYYY-MM-DD)",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 16.dp, bottom = 6.dp)
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = startDateText,
+                    onValueChange = { startDateText = it },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    label = { Text("From") },
+                    placeholder = { Text("2026-01-01") }
+                )
+                OutlinedTextField(
+                    value = endDateText,
+                    onValueChange = { endDateText = it },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    label = { Text("To") },
+                    placeholder = { Text("2026-01-31") }
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = {
+                    startDateText = ""
+                    endDateText = ""
+                    searchText = ""
+                }) { Text("Clear filters") }
+                Text(
+                    "${filterResult.transactions.size} records",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (filterResult.error != null) {
+                Text(
+                    filterResult.error,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
+            if (filterResult.transactions.isEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text("No transactions found", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Try changing the date range or search terms.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp)
+                ) {
+                    items(filterResult.transactions, key = { it.id }) { transaction ->
+                        TransactionRow(transaction)
+                    }
                 }
             }
-        )
+        }
     }
+}
+
+private data class TransactionFilterResult(
+    val transactions: List<TransactionEntity>,
+    val error: String?
+)
+
+private fun filterTransactions(
+    transactions: List<TransactionEntity>,
+    startText: String,
+    endText: String,
+    searchText: String
+): TransactionFilterResult {
+    val startDate = parseOptionalDate(startText)
+    val endDate = parseOptionalDate(endText)
+    if (startText.isNotBlank() && startDate == null) {
+        return TransactionFilterResult(emptyList(), "Enter the start date as YYYY-MM-DD.")
+    }
+    if (endText.isNotBlank() && endDate == null) {
+        return TransactionFilterResult(emptyList(), "Enter the end date as YYYY-MM-DD.")
+    }
+    if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+        return TransactionFilterResult(emptyList(), "The start date must not be after the end date.")
+    }
+
+    val zone = ZoneId.systemDefault()
+    val startMillis = startDate?.atStartOfDay(zone)?.toInstant()?.toEpochMilli()
+    val endExclusiveMillis = endDate?.plusDays(1)?.atStartOfDay(zone)?.toInstant()?.toEpochMilli()
+    val filtered = transactions.filter { transaction ->
+        (startMillis == null || transaction.occurredAt >= startMillis) &&
+            (endExclusiveMillis == null || transaction.occurredAt < endExclusiveMillis) &&
+            (searchText.isBlank() || transaction.matchesSearch(searchText))
+    }
+    return TransactionFilterResult(filtered, null)
+}
+
+private fun parseOptionalDate(value: String): LocalDate? {
+    if (value.isBlank()) return null
+    return try {
+        LocalDate.parse(value.trim())
+    } catch (_: DateTimeParseException) {
+        null
+    }
+}
+
+private fun TransactionEntity.matchesSearch(query: String): Boolean {
+    val needle = query.trim().lowercase(Locale.ROOT)
+    if (needle.isEmpty()) return true
+    return title.lowercase(Locale.ROOT).contains(needle) ||
+        category.lowercase(Locale.ROOT).contains(needle) ||
+        (note?.lowercase(Locale.ROOT)?.contains(needle) == true) ||
+        amountPaise.toString().contains(needle) ||
+        formatRupees(amountPaise).lowercase(Locale.ROOT).contains(needle) ||
+        SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault())
+            .format(Date(occurredAt)).lowercase(Locale.ROOT).contains(needle)
 }
 
 @Composable
@@ -203,14 +450,9 @@ private fun TransactionRow(transaction: TransactionEntity) {
     val date = remember(transaction.occurredAt) {
         SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(Date(transaction.occurredAt))
     }
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
-    ) {
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -294,12 +536,8 @@ private fun AddTransactionDialog(
                     category.isBlank() -> error = "Enter a category."
                     else -> onSave(amount, direction, title, category)
                 }
-            }) {
-                Text("Save")
-            }
+            }) { Text("Save") }
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
