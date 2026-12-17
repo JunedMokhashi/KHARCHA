@@ -70,6 +70,8 @@ class TransactionRepositorySmsImportTest {
         override fun observeAll(): Flow<List<TransactionEntity>> = flowOf(rows.toList())
         override suspend fun findById(id: Long): TransactionEntity? = rows.find { it.id == id }
         override suspend fun getImportedSmsKeys(): List<String> = rows.mapNotNull { it.deduplicationKey }
+        override suspend fun getLatestImportedSmsTimestamp(): Long? =
+            rows.filter { it.source == "SMS" }.maxOfOrNull { it.occurredAt }
 
         override suspend fun insertIfNew(transaction: TransactionEntity): Long {
             if (transaction.deduplicationKey != null &&
