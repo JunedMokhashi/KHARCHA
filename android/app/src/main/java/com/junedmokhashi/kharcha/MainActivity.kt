@@ -37,6 +37,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -253,8 +254,12 @@ private fun DashboardScreen(
                     fontWeight = FontWeight.SemiBold
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onRefreshSms, enabled = !smsBusy) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh UPI SMS")
+                    if (smsBusy) {
+                        CircularProgressIndicator(modifier = Modifier.padding(12.dp), strokeWidth = 2.dp)
+                    } else {
+                        IconButton(onClick = onRefreshSms) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Refresh UPI SMS")
+                        }
                     }
                     IconButton(onClick = {
                         searchExpanded = !searchExpanded
