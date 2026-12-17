@@ -1,5 +1,6 @@
 package com.junedmokhashi.kharcha.domain.model
 
+import java.math.BigInteger
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -14,5 +15,9 @@ class MoneyTest {
 
     @Test fun formatsZero() {
         assertEquals("₹0.00", formatRupees(0))
+    }
+
+    @Test fun formatsTotalsLargerThanLongWithoutOverflow() {
+        assertEquals("₹92,233,720,368,547,758.07", formatRupees(BigInteger("9223372036854775807")))
     }
 }
