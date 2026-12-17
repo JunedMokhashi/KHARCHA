@@ -41,6 +41,7 @@ import com.junedmokhashi.kharcha.data.local.KharchaDatabase
 import com.junedmokhashi.kharcha.data.local.TransactionEntity
 import com.junedmokhashi.kharcha.domain.model.formatRupees
 import com.junedmokhashi.kharcha.domain.model.parseRupeesToPaise
+import java.math.BigInteger
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -68,8 +69,8 @@ class MainActivity : ComponentActivity() {
 private fun KharchaHome(viewModel: KharchaViewModel) {
     val transactions by viewModel.transactions.collectAsState()
     val loadError by viewModel.loadError.collectAsState()
-    val expenses = transactions.asSequence().filter { it.direction == "EXPENSE" }.fold(java.math.BigInteger.ZERO) { total, item -> total + java.math.BigInteger.valueOf(item.amountPaise) }
-    val income = transactions.asSequence().filter { it.direction == "INCOME" }.fold(java.math.BigInteger.ZERO) { total, item -> total + java.math.BigInteger.valueOf(item.amountPaise) }
+    val expenses = transactions.asSequence().filter { it.direction == "EXPENSE" }.fold(BigInteger.ZERO) { total, item -> total + BigInteger.valueOf(item.amountPaise) }
+    val income = transactions.asSequence().filter { it.direction == "INCOME" }.fold(BigInteger.ZERO) { total, item -> total + BigInteger.valueOf(item.amountPaise) }
     var showAddDialog by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -125,7 +126,7 @@ private fun KharchaHome(viewModel: KharchaViewModel) {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         SummaryValue("Income", income)
-                        SummaryValue("Transactions", transactions.size.toLong(), isCount = true)
+                        SummaryValue("Transactions", BigInteger.valueOf(transactions.size.toLong()), isCount = true)
                     }
                 }
             }
@@ -185,7 +186,7 @@ private fun KharchaHome(viewModel: KharchaViewModel) {
 }
 
 @Composable
-private fun SummaryValue(label: String, value: Long, isCount: Boolean = false) {
+private fun SummaryValue(label: String, value: BigInteger, isCount: Boolean = false) {
     Column {
         Text(label, style = MaterialTheme.typography.labelMedium)
         Text(
