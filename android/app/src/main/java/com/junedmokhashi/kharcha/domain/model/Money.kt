@@ -13,5 +13,5 @@ fun formatRupees(amountPaise: BigInteger): String {
     require(amountPaise.signum() >= 0) { "Amount cannot be negative" }
     val parts = amountPaise.divideAndRemainder(BigInteger.valueOf(100))
     val rupees = NumberFormat.getIntegerInstance(Locale("en", "IN")).format(parts[0])
-    return "₹$" + rupees + "." + parts[1].toString().padStart(2, '0')
+    return "₹" + rupees + "." + parts[1].toString().padStart(2, '0')
 }
