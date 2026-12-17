@@ -19,12 +19,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -537,8 +540,16 @@ private fun AddTransactionDialog(
 ) {
     var amountText by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("Other") }
+    var category by remember { mutableStateOf("Food") }
+    var customCategory by remember { mutableStateOf("") }
+    var categoryExpanded by remember { mutableStateOf(false) }
     var direction by remember { mutableStateOf("EXPENSE") }
+    val categoryOptions = if (direction == "EXPENSE") {
+        listOf("Food", "Groceries", "Transport", "Shopping", "Bills", "Health", "Education", "Entertainment", "Rent", "Travel", "Other")
+    } else {
+        listOf("Salary", "Business", "Freelance", "Gift", "Refund", "Interest", "Other")
+    }
+    if (category !in categoryOptions) category = "Other"
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -571,12 +582,44 @@ private fun AddTransactionDialog(
                     label = { Text("Description") },
                     singleLine = true
                 )
-                OutlinedTextField(
-                    value = category,
-                    onValueChange = { category = it; onClearError() },
-                    label = { Text("Category") },
-                    singleLine = true
-                )
+                androidx.compose.foundation.layout.Box {
+                    OutlinedTextField(
+                        value = category,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Category") },
+                        singleLine = true,
+                        trailingIcon = {
+                            IconButton(onClick = { categoryExpanded = true }) {
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = "Choose category")
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    DropdownMenu(
+                        expanded = categoryExpanded,
+                        onDismissRequest = { categoryExpanded = false }
+                    ) {
+                        categoryOptions.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(option) },
+                                onClick = {
+                                    category = option
+                                    categoryExpanded = false
+                                    onClearError()
+                                }
+                            )
+                        }
+                    }
+                }
+                if (category == "Other") {
+                    OutlinedTextField(
+                        value = customCategory,
+                        onValueChange = { customCategory = it; onClearError() },
+                        label = { Text("Custom category") },
+                        singleLine = true
+                    )
+                }
                 val visibleError = error ?: saveError
                 if (visibleError != null) {
                     Text(visibleError, color = MaterialTheme.colorScheme.error)
@@ -589,8 +632,8 @@ private fun AddTransactionDialog(
                 when {
                     amount == null -> error = "Enter a valid amount (up to 2 decimal places)."
                     title.isBlank() -> error = "Enter a description."
-                    category.isBlank() -> error = "Enter a category."
-                    else -> onSave(amount, direction, title, category)
+                    category == "Other" && customCategory.isBlank() -> error = "Enter a custom category."
+                    else -> onSave(amount, direction, title, if (category == "Other") customCategory else category)
                 }
             }) { Text("Save") }
         },
