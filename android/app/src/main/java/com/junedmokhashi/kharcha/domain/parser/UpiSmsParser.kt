@@ -47,7 +47,11 @@ object UpiSmsParser {
         if (body.isBlank() || rejectedPattern.containsMatchIn(body)) return SmsParseResult.Ignored
         if (!successPattern.containsMatchIn(body)) return SmsParseResult.Ignored
 
-        val amounts = amountPattern.findAll(body)
+        // Ignore trailing available-balance figures; they are not the transaction amount.
+        val balanceMarker = Regex("""(?i)\\b(avl\\.?\\s*bal|available\\s+balance|bal(?:ance)?\\s+is)\\b""")
+            .find(body)?.range?.first
+        val transactionText = balanceMarker?.let { body.substring(0, it) } ?: body
+        val amounts = amountPattern.findAll(transactionText)
             .mapNotNull { parseRupeesToPaise(it.groupValues[1]) }
             .distinct()
             .toList()
