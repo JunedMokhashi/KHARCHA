@@ -71,7 +71,7 @@ class UpiSmsParserTest {
         assertTrue(
             UpiSmsParser.parse(
                 "BANK",
-                "Rs.20.00 debited successfully. Available balance Rs.500.00",
+                "Rs.20.00 debited successfully with fee Rs.2.00. Available balance Rs.500.00",
                 6000L
             ) is SmsParseResult.NeedsReview
         )
