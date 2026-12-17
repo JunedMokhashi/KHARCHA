@@ -67,8 +67,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun KharchaHome(viewModel: KharchaViewModel) {
     val transactions by viewModel.transactions.collectAsState()
-    val expenses = transactions.filter { it.direction == "EXPENSE" }.sumOf { it.amountPaise }
-    val income = transactions.filter { it.direction == "INCOME" }.sumOf { it.amountPaise }
+    val loadError by viewModel.loadError.collectAsState()
+    val expenses = transactions.asSequence().filter { it.direction == "EXPENSE" }.fold(java.math.BigInteger.ZERO) { total, item -> total + java.math.BigInteger.valueOf(item.amountPaise) }
+    val income = transactions.asSequence().filter { it.direction == "INCOME" }.fold(java.math.BigInteger.ZERO) { total, item -> total + java.math.BigInteger.valueOf(item.amountPaise) }
     var showAddDialog by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -129,6 +130,10 @@ private fun KharchaHome(viewModel: KharchaViewModel) {
                 }
             }
 
+            if (loadError != null) {
+                Text(loadError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+
             Text(
                 text = "Recent transactions",
                 style = MaterialTheme.typography.titleLarge,
@@ -168,9 +173,12 @@ private fun KharchaHome(viewModel: KharchaViewModel) {
     if (showAddDialog) {
         AddTransactionDialog(
             onDismiss = { showAddDialog = false },
+            saveError = viewModel.saveError.collectAsState().value,
+            onClearError = viewModel::clearSaveError,
             onSave = { amount, direction, title, category ->
-                viewModel.addTransaction(amount, direction, title, category)
-                showAddDialog = false
+                viewModel.addTransaction(amount, direction, title, category) { saved ->
+                    if (saved) showAddDialog = false
+                }
             }
         )
     }
@@ -224,6 +232,8 @@ private fun TransactionRow(transaction: TransactionEntity) {
 @Composable
 private fun AddTransactionDialog(
     onDismiss: () -> Unit,
+    saveError: String?,
+    onClearError: () -> Unit,
     onSave: (Long, String, String, String) -> Unit
 ) {
     var amountText by remember { mutableStateOf("") }
@@ -251,25 +261,26 @@ private fun AddTransactionDialog(
                 }
                 OutlinedTextField(
                     value = amountText,
-                    onValueChange = { amountText = it; error = null },
+                    onValueChange = { amountText = it; error = null; onClearError() },
                     label = { Text("Amount (₹)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
                 OutlinedTextField(
                     value = title,
-                    onValueChange = { title = it; error = null },
+                    onValueChange = { title = it; error = null; onClearError() },
                     label = { Text("Description") },
                     singleLine = true
                 )
                 OutlinedTextField(
                     value = category,
-                    onValueChange = { category = it },
+                    onValueChange = { category = it; onClearError() },
                     label = { Text("Category") },
                     singleLine = true
                 )
-                if (error != null) {
-                    Text(error!!, color = MaterialTheme.colorScheme.error)
+                val visibleError = error ?: saveError
+                if (visibleError != null) {
+                    Text(visibleError, color = MaterialTheme.colorScheme.error)
                 }
             }
         },
