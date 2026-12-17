@@ -13,8 +13,12 @@ class AmountParserTest {
         assertEquals(4205L, parseRupeesToPaise("42.05"))
     }
 
-    @Test fun parsesGroupedAmount() {
+    @Test fun parsesIndianGroupedAmount() {
         assertEquals(12345600L, parseRupeesToPaise("1,23,456"))
+    }
+
+    @Test fun parsesInternationalGroupedAmount() {
+        assertEquals(123456700L, parseRupeesToPaise("1,234,567"))
     }
 
     @Test fun rejectsZeroNegativeAndInvalidAmounts() {
@@ -22,5 +26,17 @@ class AmountParserTest {
         assertNull(parseRupeesToPaise("-10"))
         assertNull(parseRupeesToPaise("12.345"))
         assertNull(parseRupeesToPaise("abc"))
+    }
+
+    @Test fun rejectsMalformedGroupingAndScientificNotation() {
+        assertNull(parseRupeesToPaise("1,,234"))
+        assertNull(parseRupeesToPaise("12,34"))
+        assertNull(parseRupeesToPaise("1,23,45,6"))
+        assertNull(parseRupeesToPaise("1e3"))
+        assertNull(parseRupeesToPaise("+100"))
+    }
+
+    @Test fun rejectsAmountsOutsideLongPaiseRange() {
+        assertNull(parseRupeesToPaise("999999999999999999999999"))
     }
 }
