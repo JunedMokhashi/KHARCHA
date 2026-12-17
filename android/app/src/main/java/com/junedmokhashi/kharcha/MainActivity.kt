@@ -1,9 +1,13 @@
 package com.junedmokhashi.kharcha
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,6 +27,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -52,8 +57,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import com.junedmokhashi.kharcha.data.TransactionRepository
+import com.junedmokhashi.kharcha.ui.SmsImportReviewDialog
 import com.junedmokhashi.kharcha.data.local.KharchaDatabase
 import com.junedmokhashi.kharcha.data.local.TransactionEntity
 import com.junedmokhashi.kharcha.domain.model.formatRupees
@@ -90,6 +98,16 @@ class MainActivity : ComponentActivity() {
 private fun KharchaHome(viewModel: KharchaViewModel) {
     val transactions by viewModel.transactions.collectAsState()
     val loadError by viewModel.loadError.collectAsState()
+    val smsCandidates by viewModel.smsCandidates.collectAsState()
+    val smsAmbiguousCount by viewModel.smsAmbiguousCount.collectAsState()
+    val smsBusy by viewModel.smsBusy.collectAsState()
+    val smsMessage by viewModel.smsMessage.collectAsState()
+    val context = LocalContext.current
+    val smsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) viewModel.scanSms(context)
+    }
     val expenses = transactions.asSequence().filter { it.direction == "EXPENSE" }
         .fold(BigInteger.ZERO) { total, item -> total + BigInteger.valueOf(item.amountPaise) }
     val income = transactions.asSequence().filter { it.direction == "INCOME" }
@@ -113,7 +131,25 @@ private fun KharchaHome(viewModel: KharchaViewModel) {
             income = income,
             loadError = loadError,
             onShowAll = { showAllTransactions = true },
-            onAdd = { showAddDialog = true }
+            onAdd = { showAddDialog = true },
+            onRefreshSms = {
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
+                    viewModel.scanSms(context)
+                } else {
+                    smsPermissionLauncher.launch(Manifest.permission.READ_SMS)
+                }
+            },
+            smsBusy = smsBusy,
+            smsMessage = smsMessage
+        )
+    }
+
+    if (smsCandidates.isNotEmpty()) {
+        SmsImportReviewDialog(
+            candidates = smsCandidates,
+            ambiguousCount = smsAmbiguousCount,
+            onDismiss = viewModel::dismissSmsReview,
+            onImport = { selected -> viewModel.importSmsCandidates(selected) { } }
         )
     }
 
@@ -138,7 +174,10 @@ private fun DashboardScreen(
     income: BigInteger,
     loadError: String?,
     onShowAll: () -> Unit,
-    onAdd: () -> Unit
+    onAdd: () -> Unit,
+    onRefreshSms: () -> Unit,
+    smsBusy: Boolean,
+    smsMessage: String?
 ) {
     var searchExpanded by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -193,6 +232,11 @@ private fun DashboardScreen(
                 }
             }
 
+            if (smsMessage != null) {
+                Text(smsMessage, color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodySmall)
+            }
+
             if (loadError != null) {
                 Text(loadError, color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall)
@@ -209,6 +253,9 @@ private fun DashboardScreen(
                     fontWeight = FontWeight.SemiBold
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onRefreshSms, enabled = !smsBusy) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh UPI SMS")
+                    }
                     IconButton(onClick = {
                         searchExpanded = !searchExpanded
                         if (!searchExpanded) searchQuery = ""
