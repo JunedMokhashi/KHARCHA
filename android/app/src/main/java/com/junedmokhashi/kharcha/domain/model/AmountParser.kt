@@ -3,15 +3,21 @@ package com.junedmokhashi.kharcha.domain.model
 import java.math.BigDecimal
 import java.math.RoundingMode
 
+private val RUPEE_AMOUNT_PATTERN = Regex(
+    """(?:\d+(?:\.\d{1,2})?|\d{1,2}(?:,\d{2})*,\d{3}(?:\.\d{1,2})?|\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?)"""
+)
+
 /** Converts a user-entered rupee amount to paise without floating-point rounding. */
 fun parseRupeesToPaise(input: String): Long? {
-    val normalized = input.trim().replace(",", "")
-    if (normalized.isEmpty()) return null
+    val normalized = input.trim()
+    if (!RUPEE_AMOUNT_PATTERN.matches(normalized)) return null
 
     return try {
-        val amount = BigDecimal(normalized)
-        if (amount <= BigDecimal.ZERO || amount.scale() > 2) return null
-        amount.movePointRight(2).setScale(0, RoundingMode.UNNECESSARY).longValueExact()
+        BigDecimal(normalized.replace(",", ""))
+            .movePointRight(2)
+            .setScale(0, RoundingMode.UNNECESSARY)
+            .longValueExact()
+            .takeIf { it > 0 }
     } catch (_: NumberFormatException) {
         null
     } catch (_: ArithmeticException) {
