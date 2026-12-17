@@ -37,6 +37,8 @@ class TransactionRepository(private val dao: TransactionDao) {
 
     suspend fun importedSmsKeys(): Set<String> = dao.getImportedSmsKeys().toSet()
 
+    suspend fun latestImportedSmsTimestamp(): Long? = dao.getLatestImportedSmsTimestamp()
+
     suspend fun importSmsTransactions(candidates: List<com.junedmokhashi.kharcha.domain.parser.SmsTransactionCandidate>): Int {
         var imported = 0
         candidates.forEach { candidate ->
