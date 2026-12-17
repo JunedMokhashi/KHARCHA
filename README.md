@@ -12,7 +12,7 @@ KHARCHA is an early-stage Android app for recording income and expenses locally.
 - [x] View recent transactions.
 - [x] See all-time expense and income totals.
 - [x] Keep transaction data on-device; no account or network connection is required by the current app.
-- [x] Build and run unit tests through GitHub Actions.
+- [x] Build and run unit tests through GitHub Actions.\n- [x] Optional on-device SMS inbox scanning after explicit permission.\n- [x] Review and select recognized UPI transactions before importing.\n- [x] Store approved SMS imports locally with duplicate protection.
 - [x] Download a debug APK from the workflow artifacts for device testing.
 
 ## Not implemented yet
