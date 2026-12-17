@@ -22,6 +22,25 @@ class TransactionRepositorySmsImportTest {
     }
 
     @Test
+    fun alreadyImportedKeysAreAvailableForIncrementalScanning() = kotlinx.coroutines.runBlocking {
+        val dao = InMemoryTransactionDao()
+        val repository = TransactionRepository(dao)
+        repository.importSmsTransactions(listOf(candidate("already-imported")))
+
+        assertEquals(setOf("already-imported"), repository.importedSmsKeys())
+    }
+
+    @Test
+    fun latestImportedSmsTimestampIsUsedAsScanWatermark() = kotlinx.coroutines.runBlocking {
+        val dao = InMemoryTransactionDao()
+        val repository = TransactionRepository(dao)
+        repository.importSmsTransactions(listOf(candidate("older", occurredAt = 1000L)))
+        repository.importSmsTransactions(listOf(candidate("newer", occurredAt = 2000L)))
+
+        assertEquals(2000L, repository.latestImportedSmsTimestamp())
+    }
+
+    @Test
     fun refundIsStoredAsIncome() = kotlinx.coroutines.runBlocking {
         val dao = InMemoryTransactionDao()
         val repository = TransactionRepository(dao)
@@ -44,13 +63,14 @@ class TransactionRepositorySmsImportTest {
     private fun candidate(
         key: String,
         direction: String = "EXPENSE",
-        amountPaise: Long = 2000L
+        amountPaise: Long = 2000L,
+        occurredAt: Long = 1234L
     ) = SmsTransactionCandidate(
         deduplicationKey = key,
         amountPaise = amountPaise,
         direction = direction,
         title = "UPI payment",
-        occurredAt = 1234L,
+        occurredAt = occurredAt,
         sender = "BANK",
         needsReview = false
     )
@@ -60,6 +80,9 @@ class TransactionRepositorySmsImportTest {
 
         override fun observeAll(): Flow<List<TransactionEntity>> = flowOf(rows.toList())
         override suspend fun findById(id: Long): TransactionEntity? = rows.find { it.id == id }
+        override suspend fun getImportedSmsKeys(): List<String> = rows.mapNotNull { it.deduplicationKey }
+        override suspend fun getLatestImportedSmsTimestamp(): Long? =
+            rows.filter { it.source == "SMS" }.maxOfOrNull { it.occurredAt }
 
         override suspend fun insertIfNew(transaction: TransactionEntity): Long {
             if (transaction.deduplicationKey != null &&
