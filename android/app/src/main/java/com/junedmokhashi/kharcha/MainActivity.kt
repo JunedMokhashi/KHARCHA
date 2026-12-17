@@ -106,7 +106,7 @@ private fun KharchaHome(viewModel: KharchaViewModel) {
     val smsPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) viewModel.scanSms(context)
+        if (granted) viewModel.scanSms(context) else viewModel.dismissSmsReview()
     }
     val expenses = transactions.asSequence().filter { it.direction == "EXPENSE" }
         .fold(BigInteger.ZERO) { total, item -> total + BigInteger.valueOf(item.amountPaise) }
@@ -144,7 +144,7 @@ private fun KharchaHome(viewModel: KharchaViewModel) {
         )
     }
 
-    if (smsCandidates.isNotEmpty()) {
+    if (smsCandidates.isNotEmpty() || smsAmbiguousCount > 0) {
         SmsImportReviewDialog(
             candidates = smsCandidates,
             ambiguousCount = smsAmbiguousCount,
