@@ -31,6 +31,8 @@ class KharchaViewModel(
     private val _smsMessage = MutableStateFlow<String?>(null)
     val smsMessage: StateFlow<String?> = _smsMessage.asStateFlow()
 
+    private var smsScanRequested = false
+
     private val _saveError = MutableStateFlow<String?>(null)
     val saveError: StateFlow<String?> = _saveError.asStateFlow()
 
@@ -48,7 +50,11 @@ class KharchaViewModel(
             )
 
     fun scanSms(context: Context) {
-        if (_smsBusy.value) return
+        if (_smsBusy.value) {
+            // Do not lose an inbox change that arrives during an active scan.
+            smsScanRequested = true
+            return
+        }
         _smsBusy.value = true
         _smsMessage.value = null
         viewModelScope.launch {
@@ -71,6 +77,10 @@ class KharchaViewModel(
                 _smsMessage.value = "SMS messages could not be scanned. Please try again."
             } finally {
                 _smsBusy.value = false
+                if (smsScanRequested) {
+                    smsScanRequested = false
+                    scanSms(context)
+                }
             }
         }
     }
