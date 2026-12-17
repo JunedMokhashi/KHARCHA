@@ -23,6 +23,9 @@ interface TransactionDao {
     @Query("SELECT deduplicationKey FROM transactions WHERE source = 'SMS' AND deduplicationKey IS NOT NULL")
     suspend fun getImportedSmsKeys(): List<String>
 
+    @Query("SELECT MAX(occurredAt) FROM transactions WHERE source = 'SMS'")
+    suspend fun getLatestImportedSmsTimestamp(): Long?
+
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun deleteById(id: Long)
 
