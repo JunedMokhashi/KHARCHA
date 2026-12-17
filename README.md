@@ -1,48 +1,73 @@
 # KHARCHA
 
-**A private, offline-first UPI expense tracker for Android.**
+**A private, offline-first expense tracker for Android.**
 
-KHARCHA helps people understand their spending without creating an account or sending financial data to a cloud service.
+KHARCHA is an early-stage Android app for recording income and expenses locally. It currently supports manual transaction entry and a simple dashboard backed by a Room database.
 
-## Principles
+## Current functionality
 
-- **Local-first:** transactions are stored on the device.
-- **Private by design:** no advertising SDKs, analytics trackers, or mandatory accounts.
-- **Transparent imports:** uncertain SMS messages are never silently recorded as completed payments.
-- **User control:** edit, categorize, export, and delete your data.
-- **Free for noncommercial use:** personal use, study, experimentation, and other permitted noncommercial uses are allowed under the license.
+- [x] Add an expense manually.
+- [x] Add income manually.
+- [x] Store transactions locally with Room.
+- [x] View recent transactions.
+- [x] See all-time expense and income totals.
+- [x] Keep transaction data on-device; no account or network connection is required by the current app.
+- [x] Build and run unit tests through GitHub Actions.
+- [x] Download a debug APK from the workflow artifacts for device testing.
 
-## Planned features
+## Not implemented yet
 
-- [ ] Manual income and expense entry
-- [ ] Transaction history, search, and filters
-- [ ] Monthly dashboard and spending charts
-- [ ] Custom categories and budgets
-- [ ] CSV export
-- [ ] UPI/bank SMS import with review of uncertain messages
-- [ ] Duplicate detection and refund/reversal handling
-- [ ] Local backup and restore
+- [ ] Edit or delete transactions.
+- [ ] Search, filters, and transaction details.
+- [ ] Monthly summaries and spending charts.
+- [ ] Category management, budgets, and category analytics.
+- [ ] CSV export.
+- [ ] UPI/bank SMS import.
+- [ ] Duplicate detection, refunds, and reversals.
+- [ ] Local backup and restore.
 
-## Privacy and SMS access
+Please treat the current app as an early testing build, not as a complete personal-finance product.
 
-SMS access is optional and will only be introduced after the app has a useful manual-entry workflow. KHARCHA will request only permissions required for an explicitly enabled feature. Imported message content is processed on-device and is not uploaded.
+## Privacy
 
-SMS formats vary by bank and may be ambiguous. The import flow must show a review step when the parser cannot confidently identify a completed transaction. A notification alone is not proof that a payment succeeded.
+The current version stores manually entered transactions in a local Room database. It does not request SMS permissions and does not upload transaction data. SMS import is not implemented.
 
-Google Play distribution may require approval for restricted SMS permissions. Manual entry and supported import alternatives will remain available.
+If SMS import is added in a future version, it will be optional, processed on-device, and designed to distinguish successful payments from failed, pending, reversed, or ambiguous messages. Uncertain candidates should be reviewed before they are saved.
+
+## Technology
+
+- Kotlin
+- Jetpack Compose and Material 3
+- Room
+- Kotlin coroutines and Flow
+- Gradle / GitHub Actions
+
+The Android project is in `android/`.
+
+## Build and test
+
+The GitHub Actions workflow runs:
+
+```bash
+gradle -p android testDebugUnitTest assembleDebug
+```
+
+After a successful run, download the `kharcha-debug-apk` artifact from the workflow run's **Artifacts** section, extract the ZIP, and install `app-debug.apk` on an Android test device.
+
+The debug APK is intended for testing, not production distribution. Workflow artifacts are temporary and expire according to the workflow retention setting.
 
 ## Development
 
-The Android application is in `android/` and uses Kotlin, Jetpack Compose, and Room.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the architecture direction and [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the initial design and [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
+## Project status
 
-## Status
-
-KHARCHA is in early development. Features and interfaces may change. Do not use it as the sole or authoritative record of financial activity.
+KHARCHA is in active early development. The current implementation is intentionally small. Features, data models, and interfaces may change. Do not use it as the sole or authoritative record of financial activity.
 
 ## License
 
-KHARCHA is licensed under the **PolyForm Noncommercial License 1.0.0**. You may use, modify, and share it for permitted noncommercial purposes. Commercial use, including selling copies or offering the software commercially, is not permitted without separate permission from the copyright holder.
+KHARCHA is licensed under the **PolyForm Noncommercial License 1.0.0**. Copyright (c) 2026 **Juned Mokhashi**.
 
-This is a source-available, noncommercial license; it is not an OSI-approved open-source license. See [LICENSE](LICENSE) for the complete terms and https://polyformproject.org/licenses/noncommercial/1.0.0 for the official license information.
+You may use, modify, and share the software for permitted noncommercial purposes under the license. Commercial use, including selling copies or offering the software commercially, requires separate permission from the copyright holder.
+
+This is a source-available, noncommercial license; it is not an OSI-approved open-source license. See [LICENSE](LICENSE) for the complete terms and <https://polyformproject.org/licenses/noncommercial/1.0.0> for the official license text.
