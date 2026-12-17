@@ -31,23 +31,27 @@ object UpiSmsParser {
         """(?i)(?:₹|\bINR\s*|\bRs\.?\s*)([0-9][0-9,]*(?:\.\d{1,2})?)"""
     )
     private val debitPattern = Regex(
-        """(?i)\b(debited|deducted|sent|paid|spent|withdrawn|transferred\s+from)\b"""
+        """(?i)\b(debit(?:ed)?|deducted|sent|paid|spent|withdrawn|transferred\s+from)\b"""
     )
     private val creditPattern = Regex(
-        """(?i)\b(credited|received|deposited|refund(?:ed)?)\b"""
+        """(?i)\b(credit(?:ed)?|received|deposited|refund(?:ed)?)\b"""
     )
     private val successPattern = Regex(
-        """(?i)\b(success(?:ful(?:ly)?)?|completed|debited|credited|sent|paid|received|transferred)\b"""
+        """(?i)\b(success(?:ful(?:ly)?)?|completed|debit(?:ed)?|credit(?:ed)?|sent|paid|received|transferred|refund(?:ed?)?)\b"""
     )
     private val rejectedPattern = Regex(
-        """(?i)\b(failed|failure|declined|pending|processing|cancelled|canceled|reversed|reversal|otp|one.?time.?password)\b"""
+        """(?i)\b(failed|failure|declined|pending|processing|cancelled|canceled|reversed|reversal|will\s+be\s+(?:debited|credited)|unsuccessful|not\s+processed|otp|one.?time.?password)\b"""
     )
 
     fun parse(sender: String, body: String, timestamp: Long): SmsParseResult {
         if (body.isBlank() || rejectedPattern.containsMatchIn(body)) return SmsParseResult.Ignored
         if (!successPattern.containsMatchIn(body)) return SmsParseResult.Ignored
 
-        val amounts = amountPattern.findAll(body)
+        // Ignore trailing available-balance figures; they are not the transaction amount.
+        val balanceMarker = Regex("""(?i)\b(avl\.?\s*bal|available\s+balance|bal(?:ance)?\s+is)\b""")
+            .find(body)?.range?.first
+        val transactionText = balanceMarker?.let { body.substring(0, it) } ?: body
+        val amounts = amountPattern.findAll(transactionText)
             .mapNotNull { parseRupeesToPaise(it.groupValues[1]) }
             .distinct()
             .toList()

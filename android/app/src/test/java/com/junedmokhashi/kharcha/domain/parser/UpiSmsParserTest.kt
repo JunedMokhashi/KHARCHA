@@ -32,6 +32,51 @@ class UpiSmsParserTest {
         assertTrue(UpiSmsParser.parse("BANK", "Rs 500 transaction successful.", 1L) is SmsParseResult.NeedsReview)
     }
 
+    @Test fun parsesBankDebitWordingWithoutPastTense() {
+        val result = UpiSmsParser.parse(
+            "JK-IPBMSG-S",
+            "Debit Rs.20.00 for UPI transaction to merchant. Avl Bal Rs.500.00",
+            3000L
+        )
+        assertTrue(result is SmsParseResult.Candidate)
+        val item = (result as SmsParseResult.Candidate).transaction
+        assertEquals(2000L, item.amountPaise)
+        assertEquals("EXPENSE", item.direction)
+    }
+
+    @Test fun parsesRefundAsIncomingCredit() {
+        val result = UpiSmsParser.parse(
+            "BANK",
+            "Refund of Rs.20.00 credited to your account successfully.",
+            4000L
+        )
+        assertTrue(result is SmsParseResult.Candidate)
+        val item = (result as SmsParseResult.Candidate).transaction
+        assertEquals(2000L, item.amountPaise)
+        assertEquals("INCOME", item.direction)
+    }
+
+    @Test fun ignoresReversalAndFailedPaymentMessages() {
+        assertEquals(
+            SmsParseResult.Ignored,
+            UpiSmsParser.parse("BANK", "Rs.20.00 debit reversed successfully.", 5000L)
+        )
+        assertEquals(
+            SmsParseResult.Ignored,
+            UpiSmsParser.parse("BANK", "Rs.20.00 debit failed.", 5001L)
+        )
+    }
+
+    @Test fun requestsReviewForMultipleAmounts() {
+        assertTrue(
+            UpiSmsParser.parse(
+                "BANK",
+                "Rs.20.00 debited successfully with fee Rs.2.00. Available balance Rs.500.00",
+                6000L
+            ) is SmsParseResult.NeedsReview
+        )
+    }
+
     @Test fun createsStableDeduplicationKeyWithoutExposingSmsBody() {
         val body = "Rs 25 debited from account. UPI payment successful."
         val first = (UpiSmsParser.parse("BANK", body, 123L) as SmsParseResult.Candidate).transaction

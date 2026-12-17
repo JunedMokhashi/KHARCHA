@@ -13,6 +13,9 @@ KHARCHA is an early-stage Android app for recording income and expenses locally.
 - [x] See all-time expense and income totals.
 - [x] Keep transaction data on-device; no account or network connection is required by the current app.
 - [x] Build and run unit tests through GitHub Actions.
+- [x] Optional on-device SMS inbox scanning after explicit permission.
+- [x] Review and select recognized UPI transactions before importing.
+- [x] Store approved SMS imports locally with duplicate protection.
 - [x] Download a debug APK from the workflow artifacts for device testing.
 
 ## Not implemented yet
@@ -22,17 +25,15 @@ KHARCHA is an early-stage Android app for recording income and expenses locally.
 - [ ] Monthly summaries and spending charts.
 - [ ] Category management, budgets, and category analytics.
 - [ ] CSV export.
-- [ ] UPI/bank SMS import.
-- [ ] Duplicate detection, refunds, and reversals.
+- [ ] Broader bank-specific SMS format coverage and on-device verification across banks.
+- [ ] Manual categorization and correction of imported transactions.
 - [ ] Local backup and restore.
 
 Please treat the current app as an early testing build, not as a complete personal-finance product.
 
 ## Privacy
 
-The current version stores manually entered transactions in a local Room database. It does not request SMS permissions and does not upload transaction data. SMS import is not implemented.
-
-If SMS import is added in a future version, it will be optional, processed on-device, and designed to distinguish successful payments from failed, pending, reversed, or ambiguous messages. Uncertain candidates should be reviewed before they are saved.
+Manual and approved SMS-imported transactions are stored in the local Room database. SMS access is optional: the app requests READ_SMS only when the user taps refresh, and scanning is performed on-device. Raw SMS bodies are not stored in the transaction database or uploaded. Recognized candidates are shown for review before saving. Failed, pending, cancelled, and reversal messages are ignored; ambiguous messages are reported instead of being silently imported. SMS formats vary by bank, so parser coverage requires real-device testing before relying on imports.
 
 ## Technology
 
