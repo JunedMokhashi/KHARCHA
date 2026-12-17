@@ -35,7 +35,28 @@ class TransactionRepository(private val dao: TransactionDao) {
         )
     }
 
-    suspend fun importSmsTransactions(candidates: List<com.junedmokhashi.kharcha.domain.parser.SmsTransactionCandidate>): Int {\n        var imported = 0\n        candidates.forEach { candidate ->\n            require(candidate.amountPaise > 0) { "Imported amount must be positive" }\n            require(candidate.direction == "EXPENSE" || candidate.direction == "INCOME") { "Invalid imported direction" }\n            val rowId = dao.insertIfNew(\n                TransactionEntity(\n                    amountPaise = candidate.amountPaise,\n                    direction = candidate.direction,\n                    title = candidate.title.trim().ifBlank { "UPI transaction" },\n                    category = "Other",\n                    occurredAt = candidate.occurredAt,\n                    source = "SMS",\n                    deduplicationKey = candidate.deduplicationKey\n                )\n            )\n            if (rowId != -1L) imported++\n        }\n        return imported\n    }\n\n    private companion object {
+    suspend fun importSmsTransactions(candidates: List<com.junedmokhashi.kharcha.domain.parser.SmsTransactionCandidate>): Int {
+        var imported = 0
+        candidates.forEach { candidate ->
+            require(candidate.amountPaise > 0) { "Imported amount must be positive" }
+            require(candidate.direction == "EXPENSE" || candidate.direction == "INCOME") { "Invalid imported direction" }
+            val rowId = dao.insertIfNew(
+                TransactionEntity(
+                    amountPaise = candidate.amountPaise,
+                    direction = candidate.direction,
+                    title = candidate.title.trim().ifBlank { "UPI transaction" },
+                    category = "Other",
+                    occurredAt = candidate.occurredAt,
+                    source = "SMS",
+                    deduplicationKey = candidate.deduplicationKey
+                )
+            )
+            if (rowId != -1L) imported++
+        }
+        return imported
+    }
+
+    private companion object {
         const val MAX_TITLE_LENGTH = 120
         const val MAX_CATEGORY_LENGTH = 60
     }
