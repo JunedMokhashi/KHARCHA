@@ -40,7 +40,7 @@ object UpiSmsParser {
         """(?i)\b(success(?:ful(?:ly)?)?|completed|debit(?:ed)?|credit(?:ed)?|sent|paid|received|transferred|refund(?:ed?)?)\b"""
     )
     private val rejectedPattern = Regex(
-        """(?i)\b(failed|failure|declined|pending|processing|cancelled|canceled|reversed|reversal|otp|one.?time.?password)\b"""
+        """(?i)\b(failed|failure|declined|pending|processing|cancelled|canceled|reversed|reversal|will\\s+be\\s+(?:debited|credited)|unsuccessful|not\\s+processed|otp|one.?time.?password)\b"""
     )
 
     fun parse(sender: String, body: String, timestamp: Long): SmsParseResult {
