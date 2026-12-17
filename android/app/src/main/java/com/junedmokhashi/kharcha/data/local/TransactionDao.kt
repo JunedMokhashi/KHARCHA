@@ -20,6 +20,9 @@ interface TransactionDao {
     @Insert
     suspend fun insert(transaction: TransactionEntity): Long
 
+    @Query("SELECT deduplicationKey FROM transactions WHERE source = 'SMS' AND deduplicationKey IS NOT NULL")
+    suspend fun getImportedSmsKeys(): List<String>
+
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun deleteById(id: Long)
 
