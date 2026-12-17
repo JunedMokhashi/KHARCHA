@@ -17,7 +17,10 @@ class MoneyTest {
         assertEquals("₹0.00", formatRupees(0))
     }
 
-    @Test fun formatsTotalsLargerThanLongWithoutOverflow() {
-        assertEquals("₹92,233,720,368,547,758.07", formatRupees(BigInteger("9223372036854775807")))
+    @Test fun formatsLargeTotalsUsingIndianGroupingWithoutOverflow() {
+        assertEquals(
+            "₹9,22,33,72,03,68,54,77,580.07",
+            formatRupees(BigInteger("9223372036854775807"))
+        )
     }
 }
