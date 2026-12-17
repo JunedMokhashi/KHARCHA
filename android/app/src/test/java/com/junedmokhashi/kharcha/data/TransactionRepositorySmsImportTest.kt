@@ -32,7 +32,7 @@ class TransactionRepositorySmsImportTest {
     }
 
     @Test
-    fun invalidImportedAmountIsRejected() = kotlinx.coroutines.runBlocking {
+    fun invalidImportedAmountIsRejected(): Unit = kotlinx.coroutines.runBlocking {
         val repository = TransactionRepository(InMemoryTransactionDao())
         assertThrows(IllegalArgumentException::class.java) {
             kotlinx.coroutines.runBlocking {
