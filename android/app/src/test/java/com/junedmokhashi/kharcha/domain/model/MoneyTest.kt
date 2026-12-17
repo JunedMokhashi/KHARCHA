@@ -19,7 +19,7 @@ class MoneyTest {
 
     @Test fun formatsLargeTotalsUsingIndianGroupingWithoutOverflow() {
         assertEquals(
-            "₹9,22,33,72,03,68,54,77,58.07",
+            "₹92,23,37,20,36,85,47,758.07",
             formatRupees(BigInteger("9223372036854775807"))
         )
     }
