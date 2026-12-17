@@ -2,7 +2,12 @@ package com.junedmokhashi.kharcha
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.database.ContentObserver
+import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Telephony
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -77,6 +82,21 @@ import java.util.Date
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+    private val smsScanHandler = Handler(Looper.getMainLooper())
+    private val smsScanRunnable = Runnable {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
+            kharchaViewModel.scanSms(applicationContext)
+        }
+    }
+    private val smsObserver = object : ContentObserver(smsScanHandler) {
+        override fun onChange(selfChange: Boolean, uri: Uri?) {
+            super.onChange(selfChange, uri)
+            // Coalesce provider notifications so one incoming SMS causes one inbox scan.
+            smsScanHandler.removeCallbacks(smsScanRunnable)
+            smsScanHandler.postDelayed(smsScanRunnable, SMS_SCAN_DEBOUNCE_MS)
+        }
+    }
+
     private val kharchaViewModel: KharchaViewModel by lazy {
         val dao = KharchaDatabase.getInstance(applicationContext).transactionDao()
         val repository = TransactionRepository(dao)
@@ -92,6 +112,26 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Observe only while the app is visible; no RECEIVE_SMS/background collection permission.
+        contentResolver.registerContentObserver(Telephony.Sms.Inbox.CONTENT_URI, true, smsObserver)
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
+            smsScanHandler.removeCallbacks(smsScanRunnable)
+            smsScanHandler.post(smsScanRunnable)
+        }
+    }
+
+    override fun onStop() {
+        smsScanHandler.removeCallbacks(smsScanRunnable)
+        contentResolver.unregisterContentObserver(smsObserver)
+        super.onStop()
+    }
+
+    private companion object {
+        const val SMS_SCAN_DEBOUNCE_MS = 400L
     }
 }
 
