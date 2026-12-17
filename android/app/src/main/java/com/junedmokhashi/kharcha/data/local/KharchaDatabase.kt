@@ -10,15 +10,22 @@ abstract class KharchaDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
 
     companion object {
-        @Volatile private var instance: KharchaDatabase? = null
+        @Volatile
+        private var instance: KharchaDatabase? = null
 
         fun getInstance(context: Context): KharchaDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     KharchaDatabase::class.java,
-                    "kharcha.db"
-                ).build().also { instance = it }
+                    DATABASE_NAME
+                )
+                    // Deliberately do not enable destructive migrations: user transaction
+                    // history must never be silently dropped during an app upgrade.
+                    .build()
+                    .also { instance = it }
             }
+
+        private const val DATABASE_NAME = "kharcha.db"
     }
 }
