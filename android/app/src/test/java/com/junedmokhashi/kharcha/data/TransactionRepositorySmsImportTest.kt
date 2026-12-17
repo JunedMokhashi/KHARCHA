@@ -22,6 +22,15 @@ class TransactionRepositorySmsImportTest {
     }
 
     @Test
+    fun alreadyImportedKeysAreAvailableForIncrementalScanning() = kotlinx.coroutines.runBlocking {
+        val dao = InMemoryTransactionDao()
+        val repository = TransactionRepository(dao)
+        repository.importSmsTransactions(listOf(candidate("already-imported")))
+
+        assertEquals(setOf("already-imported"), repository.importedSmsKeys())
+    }
+
+    @Test
     fun refundIsStoredAsIncome() = kotlinx.coroutines.runBlocking {
         val dao = InMemoryTransactionDao()
         val repository = TransactionRepository(dao)
