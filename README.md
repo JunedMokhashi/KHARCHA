@@ -10,7 +10,7 @@ KHARCHA helps people understand their spending without creating an account or se
 - **Private by design:** no advertising SDKs, analytics trackers, or mandatory accounts.
 - **Transparent imports:** uncertain SMS messages are never silently recorded as completed payments.
 - **User control:** edit, categorize, export, and delete your data.
-- **Open source:** community contributions and transparent development.
+- **Free for noncommercial use:** personal use, study, experimentation, and other permitted noncommercial uses are allowed under the license.
 
 ## Planned features
 
@@ -43,4 +43,6 @@ KHARCHA is in early development. Features and interfaces may change. Do not use 
 
 ## License
 
-KHARCHA is licensed under the MIT License. See [LICENSE](LICENSE).
+KHARCHA is licensed under the **PolyForm Noncommercial License 1.0.0**. You may use, modify, and share it for permitted noncommercial purposes. Commercial use, including selling copies or offering the software commercially, is not permitted without separate permission from the copyright holder.
+
+This is a source-available, noncommercial license; it is not an OSI-approved open-source license. See [LICENSE](LICENSE) for the complete terms and https://polyformproject.org/licenses/noncommercial/1.0.0 for the official license information.
