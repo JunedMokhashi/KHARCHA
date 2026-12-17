@@ -2,6 +2,7 @@ package com.junedmokhashi.kharcha
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,9 +19,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -29,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,7 +59,8 @@ import java.math.BigInteger
 import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeParseException
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 
@@ -86,6 +93,10 @@ private fun KharchaHome(viewModel: KharchaViewModel) {
         .fold(BigInteger.ZERO) { total, item -> total + BigInteger.valueOf(item.amountPaise) }
     var showAddDialog by remember { mutableStateOf(false) }
     var showAllTransactions by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = showAllTransactions) {
+        showAllTransactions = false
+    }
 
     if (showAllTransactions) {
         AllTransactionsScreen(
@@ -258,18 +269,22 @@ private fun DashboardScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AllTransactionsScreen(
     transactions: List<TransactionEntity>,
     onBack: () -> Unit
 ) {
-    var startDateText by remember { mutableStateOf("") }
-    var endDateText by remember { mutableStateOf("") }
+    var startDate by remember { mutableStateOf<LocalDate?>(null) }
+    var endDate by remember { mutableStateOf<LocalDate?>(null) }
     var searchText by remember { mutableStateOf("") }
+    var showStartDatePicker by remember { mutableStateOf(false) }
+    var showEndDatePicker by remember { mutableStateOf(false) }
 
-    val filterResult = remember(transactions, startDateText, endDateText, searchText) {
-        filterTransactions(transactions, startDateText, endDateText, searchText)
+    val filterResult = remember(transactions, startDate, endDate, searchText) {
+        filterTransactions(transactions, startDate, endDate, searchText)
     }
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("dd MM yyyy", Locale.getDefault()) }
 
     Scaffold { padding ->
         Column(
@@ -302,27 +317,39 @@ private fun AllTransactionsScreen(
                 }
             )
             Text(
-                "Date range (YYYY-MM-DD)",
+                "Date range (DD MM YYYY)",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 16.dp, bottom = 6.dp)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = startDateText,
-                    onValueChange = { startDateText = it },
+                    value = startDate?.format(dateFormatter).orEmpty(),
+                    onValueChange = {},
                     modifier = Modifier.weight(1f),
+                    readOnly = true,
                     singleLine = true,
                     label = { Text("From") },
-                    placeholder = { Text("2026-01-01") }
+                    placeholder = { Text("DD MM YYYY") },
+                    trailingIcon = {
+                        IconButton(onClick = { showStartDatePicker = true }) {
+                            Icon(Icons.Default.CalendarMonth, contentDescription = "Choose start date")
+                        }
+                    }
                 )
                 OutlinedTextField(
-                    value = endDateText,
-                    onValueChange = { endDateText = it },
+                    value = endDate?.format(dateFormatter).orEmpty(),
+                    onValueChange = {},
                     modifier = Modifier.weight(1f),
+                    readOnly = true,
                     singleLine = true,
                     label = { Text("To") },
-                    placeholder = { Text("2026-01-31") }
+                    placeholder = { Text("DD MM YYYY") },
+                    trailingIcon = {
+                        IconButton(onClick = { showEndDatePicker = true }) {
+                            Icon(Icons.Default.CalendarMonth, contentDescription = "Choose end date")
+                        }
+                    }
                 )
             }
             Row(
@@ -331,8 +358,8 @@ private fun AllTransactionsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(onClick = {
-                    startDateText = ""
-                    endDateText = ""
+                    startDate = null
+                    endDate = null
                     searchText = ""
                 }) { Text("Clear filters") }
                 Text(
@@ -375,6 +402,52 @@ private fun AllTransactionsScreen(
             }
         }
     }
+
+    if (showStartDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = startDate?.atStartOfDay(ZoneOffset.UTC)
+                ?.toInstant()?.toEpochMilli()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showStartDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    startDate = datePickerState.selectedDateMillis?.let {
+                        java.time.Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                    }
+                    showStartDatePicker = false
+                }) { Text("Select") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showStartDatePicker = false }) { Text("Cancel") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    if (showEndDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = endDate?.atStartOfDay(ZoneOffset.UTC)
+                ?.toInstant()?.toEpochMilli()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showEndDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    endDate = datePickerState.selectedDateMillis?.let {
+                        java.time.Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                    }
+                    showEndDatePicker = false
+                }) { Text("Select") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEndDatePicker = false }) { Text("Cancel") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
 }
 
 private data class TransactionFilterResult(
@@ -384,18 +457,10 @@ private data class TransactionFilterResult(
 
 private fun filterTransactions(
     transactions: List<TransactionEntity>,
-    startText: String,
-    endText: String,
+    startDate: LocalDate?,
+    endDate: LocalDate?,
     searchText: String
 ): TransactionFilterResult {
-    val startDate = parseOptionalDate(startText)
-    val endDate = parseOptionalDate(endText)
-    if (startText.isNotBlank() && startDate == null) {
-        return TransactionFilterResult(emptyList(), "Enter the start date as YYYY-MM-DD.")
-    }
-    if (endText.isNotBlank() && endDate == null) {
-        return TransactionFilterResult(emptyList(), "Enter the end date as YYYY-MM-DD.")
-    }
     if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
         return TransactionFilterResult(emptyList(), "The start date must not be after the end date.")
     }
@@ -409,15 +474,6 @@ private fun filterTransactions(
             (searchText.isBlank() || transaction.matchesSearch(searchText))
     }
     return TransactionFilterResult(filtered, null)
-}
-
-private fun parseOptionalDate(value: String): LocalDate? {
-    if (value.isBlank()) return null
-    return try {
-        LocalDate.parse(value.trim())
-    } catch (_: DateTimeParseException) {
-        null
-    }
 }
 
 private fun TransactionEntity.matchesSearch(query: String): Boolean {
