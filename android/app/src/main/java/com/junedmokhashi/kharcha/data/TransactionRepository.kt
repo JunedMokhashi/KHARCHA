@@ -35,7 +35,7 @@ class TransactionRepository(private val dao: TransactionDao) {
         )
     }
 
-    private companion object {
+    suspend fun importSmsTransactions(candidates: List<com.junedmokhashi.kharcha.domain.parser.SmsTransactionCandidate>): Int {\n        var imported = 0\n        candidates.forEach { candidate ->\n            require(candidate.amountPaise > 0) { "Imported amount must be positive" }\n            require(candidate.direction == "EXPENSE" || candidate.direction == "INCOME") { "Invalid imported direction" }\n            val rowId = dao.insertIfNew(\n                TransactionEntity(\n                    amountPaise = candidate.amountPaise,\n                    direction = candidate.direction,\n                    title = candidate.title.trim().ifBlank { "UPI transaction" },\n                    category = "Other",\n                    occurredAt = candidate.occurredAt,\n                    source = "SMS",\n                    deduplicationKey = candidate.deduplicationKey\n                )\n            )\n            if (rowId != -1L) imported++\n        }\n        return imported\n    }\n\n    private companion object {
         const val MAX_TITLE_LENGTH = 120
         const val MAX_CATEGORY_LENGTH = 60
     }
