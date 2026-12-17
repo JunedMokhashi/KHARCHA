@@ -54,7 +54,8 @@ class KharchaViewModel(
         viewModelScope.launch {
             try {
                 val importedKeys = repository.importedSmsKeys()
-                val result = SmsInboxScanner.scan(context, importedKeys)
+                val latestImportedTimestamp = repository.latestImportedSmsTimestamp()
+                val result = SmsInboxScanner.scan(context, importedKeys, latestImportedTimestamp)
                 _smsCandidates.value = result.candidates
                 _smsAmbiguousCount.value = result.ambiguousCount
                 _smsMessage.value = if (result.candidates.isEmpty()) {
