@@ -23,9 +23,4 @@ interface TransactionDao {
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun deleteById(id: Long)
 
-    @Query("SELECT COALESCE(SUM(amountPaise), 0) FROM transactions WHERE direction = 'EXPENSE' AND occurredAt >= :startInclusive AND occurredAt < :endExclusive")
-    fun observeExpenseTotal(startInclusive: Long, endExclusive: Long): Flow<Long>
-
-    @Query("SELECT COALESCE(SUM(amountPaise), 0) FROM transactions WHERE direction = 'INCOME' AND occurredAt >= :startInclusive AND occurredAt < :endExclusive")
-    fun observeIncomeTotal(startInclusive: Long, endExclusive: Long): Flow<Long>
 }
