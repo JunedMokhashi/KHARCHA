@@ -64,9 +64,11 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the architecture direction 
 
 KHARCHA is in active early development. The current implementation is intentionally small. Features, data models, and interfaces may change. Do not use it as the sole or authoritative record of financial activity.
 
-## License
+## License and copyright
 
-KHARCHA is licensed under the **PolyForm Noncommercial License 1.0.0**. Copyright (c) 2026 **Juned Mokhashi**.
+Copyright (c) 2026 Juned Mokhashi
+
+KHARCHA is licensed under the **PolyForm Noncommercial License 1.0.0**.
 
 You may use, modify, and share the software for permitted noncommercial purposes under the license. Commercial use, including selling copies or offering the software commercially, requires separate permission from the copyright holder.
 
