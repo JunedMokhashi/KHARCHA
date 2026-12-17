@@ -17,7 +17,7 @@ data class SmsScanResult(
 )
 
 object SmsInboxScanner {
-    suspend fun scan(context: Context): SmsScanResult = withContext(Dispatchers.IO) {
+    suspend fun scan(context: Context, alreadyImportedKeys: Set<String>): SmsScanResult = withContext(Dispatchers.IO) {
         check(ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
             "SMS permission has not been granted."
         }
@@ -41,7 +41,12 @@ object SmsInboxScanner {
                 val body = cursor.getString(bodyIndex).orEmpty()
                 val timestamp = cursor.getLong(dateIndex)
                 when (val parsed = UpiSmsParser.parse(sender, body, timestamp)) {
-                    is SmsParseResult.Candidate -> candidates.putIfAbsent(parsed.transaction.deduplicationKey, parsed.transaction)
+                    is SmsParseResult.Candidate -> {
+                        val candidate = parsed.transaction
+                        if (candidate.deduplicationKey !in alreadyImportedKeys) {
+                            candidates.putIfAbsent(candidate.deduplicationKey, candidate)
+                        }
+                    }
                     is SmsParseResult.NeedsReview -> ambiguous++
                     SmsParseResult.Ignored -> Unit
                 }
