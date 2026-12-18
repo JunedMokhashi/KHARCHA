@@ -155,13 +155,13 @@ private fun KharchaHome(viewModel: KharchaViewModel) {
     val smsPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-        val granted = permissions[Manifest.permission.READ_SMS] == true &&
-            permissions[Manifest.permission.RECEIVE_SMS] == true
-        autoSmsImportEnabled = granted
+        val readGranted = permissions[Manifest.permission.READ_SMS] == true
+        val receiveGranted = permissions[Manifest.permission.RECEIVE_SMS] == true
+        autoSmsImportEnabled = readGranted && receiveGranted
         context.getSharedPreferences("kharcha_preferences", Context.MODE_PRIVATE)
-            .edit().putBoolean("automatic_sms_import_enabled", granted).apply()
-        if (!granted) viewModel.dismissSmsReview()
-        else viewModel.scanSms(context)
+            .edit().putBoolean("automatic_sms_import_enabled", autoSmsImportEnabled).apply()
+        if (readGranted) viewModel.scanSms(context)
+        else viewModel.dismissSmsReview()
     }
     val expenses = transactions.asSequence().filter { it.direction == "EXPENSE" }
         .fold(BigInteger.ZERO) { total, item -> total + BigInteger.valueOf(item.amountPaise) }
@@ -191,7 +191,7 @@ private fun KharchaHome(viewModel: KharchaViewModel) {
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
                     viewModel.scanSms(context)
                 } else {
-                    smsPermissionLauncher.launch(Manifest.permission.READ_SMS)
+                    smsPermissionLauncher.launch(arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS))
                 }
             },
             smsBusy = smsBusy,
