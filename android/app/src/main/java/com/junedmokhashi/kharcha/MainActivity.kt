@@ -1,6 +1,7 @@
 package com.junedmokhashi.kharcha
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.net.Uri
@@ -50,6 +51,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -144,10 +146,22 @@ private fun KharchaHome(viewModel: KharchaViewModel) {
     val smsBusy by viewModel.smsBusy.collectAsState()
     val smsMessage by viewModel.smsMessage.collectAsState()
     val context = LocalContext.current
+    var autoSmsImportEnabled by remember {
+        mutableStateOf(
+            context.getSharedPreferences("kharcha_preferences", Context.MODE_PRIVATE)
+                .getBoolean("automatic_sms_import_enabled", false)
+        )
+    }
     val smsPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) viewModel.scanSms(context) else viewModel.dismissSmsReview()
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val granted = permissions[Manifest.permission.READ_SMS] == true &&
+            permissions[Manifest.permission.RECEIVE_SMS] == true
+        autoSmsImportEnabled = granted
+        context.getSharedPreferences("kharcha_preferences", Context.MODE_PRIVATE)
+            .edit().putBoolean("automatic_sms_import_enabled", granted).apply()
+        if (!granted) viewModel.dismissSmsReview()
+        else viewModel.scanSms(context)
     }
     val expenses = transactions.asSequence().filter { it.direction == "EXPENSE" }
         .fold(BigInteger.ZERO) { total, item -> total + BigInteger.valueOf(item.amountPaise) }
@@ -181,7 +195,20 @@ private fun KharchaHome(viewModel: KharchaViewModel) {
                 }
             },
             smsBusy = smsBusy,
-            smsMessage = smsMessage
+            smsMessage = smsMessage,
+            autoSmsImportEnabled = autoSmsImportEnabled,
+            onAutoSmsImportChange = { enabled ->
+                if (enabled) {
+                    smsPermissionLauncher.launch(arrayOf(
+                        Manifest.permission.READ_SMS,
+                        Manifest.permission.RECEIVE_SMS
+                    ))
+                } else {
+                    autoSmsImportEnabled = false
+                    context.getSharedPreferences("kharcha_preferences", Context.MODE_PRIVATE)
+                        .edit().putBoolean("automatic_sms_import_enabled", false).apply()
+                }
+            }
         )
     }
 
@@ -218,7 +245,9 @@ private fun DashboardScreen(
     onAdd: () -> Unit,
     onRefreshSms: () -> Unit,
     smsBusy: Boolean,
-    smsMessage: String?
+    smsMessage: String?,
+    autoSmsImportEnabled: Boolean,
+    onAutoSmsImportChange: (Boolean) -> Unit
 ) {
     var searchExpanded by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -247,6 +276,24 @@ private fun DashboardScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Automatic SMS importing", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Save clearly identified UPI payments in the background",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = autoSmsImportEnabled,
+                    onCheckedChange = onAutoSmsImportChange
+                )
+            }
 
             Card(
                 modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
