@@ -1,8 +1,14 @@
 package com.junedmokhashi.kharcha
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
+import android.database.ContentObserver
+import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Telephony
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -37,6 +43,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +51,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -76,6 +84,21 @@ import java.util.Date
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+    private val smsScanHandler = Handler(Looper.getMainLooper())
+    private val smsScanRunnable = Runnable {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
+            kharchaViewModel.scanSms(applicationContext)
+        }
+    }
+    private val smsObserver = object : ContentObserver(smsScanHandler) {
+        override fun onChange(selfChange: Boolean, uri: Uri?) {
+            super.onChange(selfChange, uri)
+            // Coalesce provider notifications so one incoming SMS causes one inbox scan.
+            smsScanHandler.removeCallbacks(smsScanRunnable)
+            smsScanHandler.postDelayed(smsScanRunnable, SMS_SCAN_DEBOUNCE_MS)
+        }
+    }
+
     private val kharchaViewModel: KharchaViewModel by lazy {
         val dao = KharchaDatabase.getInstance(applicationContext).transactionDao()
         val repository = TransactionRepository(dao)
@@ -92,6 +115,26 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onStart() {
+        super.onStart()
+        // Observe only while the app is visible; no RECEIVE_SMS/background collection permission.
+        contentResolver.registerContentObserver(Telephony.Sms.Inbox.CONTENT_URI, true, smsObserver)
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
+            smsScanHandler.removeCallbacks(smsScanRunnable)
+            smsScanHandler.post(smsScanRunnable)
+        }
+    }
+
+    override fun onStop() {
+        smsScanHandler.removeCallbacks(smsScanRunnable)
+        contentResolver.unregisterContentObserver(smsObserver)
+        super.onStop()
+    }
+
+    private companion object {
+        const val SMS_SCAN_DEBOUNCE_MS = 400L
+    }
 }
 
 @Composable
@@ -103,10 +146,22 @@ private fun KharchaHome(viewModel: KharchaViewModel) {
     val smsBusy by viewModel.smsBusy.collectAsState()
     val smsMessage by viewModel.smsMessage.collectAsState()
     val context = LocalContext.current
+    var autoSmsImportEnabled by remember {
+        mutableStateOf(
+            context.getSharedPreferences("kharcha_preferences", Context.MODE_PRIVATE)
+                .getBoolean("automatic_sms_import_enabled", false)
+        )
+    }
     val smsPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) viewModel.scanSms(context) else viewModel.dismissSmsReview()
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val readGranted = permissions[Manifest.permission.READ_SMS] == true
+        val receiveGranted = permissions[Manifest.permission.RECEIVE_SMS] == true
+        autoSmsImportEnabled = readGranted && receiveGranted
+        context.getSharedPreferences("kharcha_preferences", Context.MODE_PRIVATE)
+            .edit().putBoolean("automatic_sms_import_enabled", autoSmsImportEnabled).apply()
+        if (readGranted) viewModel.scanSms(context)
+        else viewModel.dismissSmsReview()
     }
     val expenses = transactions.asSequence().filter { it.direction == "EXPENSE" }
         .fold(BigInteger.ZERO) { total, item -> total + BigInteger.valueOf(item.amountPaise) }
@@ -136,11 +191,24 @@ private fun KharchaHome(viewModel: KharchaViewModel) {
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
                     viewModel.scanSms(context)
                 } else {
-                    smsPermissionLauncher.launch(Manifest.permission.READ_SMS)
+                    smsPermissionLauncher.launch(arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS))
                 }
             },
             smsBusy = smsBusy,
-            smsMessage = smsMessage
+            smsMessage = smsMessage,
+            autoSmsImportEnabled = autoSmsImportEnabled,
+            onAutoSmsImportChange = { enabled ->
+                if (enabled) {
+                    smsPermissionLauncher.launch(arrayOf(
+                        Manifest.permission.READ_SMS,
+                        Manifest.permission.RECEIVE_SMS
+                    ))
+                } else {
+                    autoSmsImportEnabled = false
+                    context.getSharedPreferences("kharcha_preferences", Context.MODE_PRIVATE)
+                        .edit().putBoolean("automatic_sms_import_enabled", false).apply()
+                }
+            }
         )
     }
 
@@ -177,7 +245,9 @@ private fun DashboardScreen(
     onAdd: () -> Unit,
     onRefreshSms: () -> Unit,
     smsBusy: Boolean,
-    smsMessage: String?
+    smsMessage: String?,
+    autoSmsImportEnabled: Boolean,
+    onAutoSmsImportChange: (Boolean) -> Unit
 ) {
     var searchExpanded by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -206,6 +276,24 @@ private fun DashboardScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Automatic SMS importing", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Save clearly identified UPI payments in the background",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = autoSmsImportEnabled,
+                    onCheckedChange = onAutoSmsImportChange
+                )
+            }
 
             Card(
                 modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
@@ -253,8 +341,12 @@ private fun DashboardScreen(
                     fontWeight = FontWeight.SemiBold
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onRefreshSms, enabled = !smsBusy) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh UPI SMS")
+                    if (smsBusy) {
+                        CircularProgressIndicator(modifier = Modifier.padding(12.dp), strokeWidth = 2.dp)
+                    } else {
+                        IconButton(onClick = onRefreshSms) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Refresh UPI SMS")
+                        }
                     }
                     IconButton(onClick = {
                         searchExpanded = !searchExpanded
